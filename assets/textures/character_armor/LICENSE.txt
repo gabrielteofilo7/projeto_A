@@ -1,0 +1,12 @@
+Poly Haven CC0 armor texture
+
+The metal_plate_02 texture set is licensed under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source:
+- https://polyhaven.com/a/metal_plate_02
+
+Poly Haven asset license:
+https://polyhaven.com/license
+
+Downloaded at 2K resolution. Files were verified against the official API MD5 values.

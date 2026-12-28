@@ -1,0 +1,15 @@
+[gd_resource type="NoiseTexture2D" format=3 uid="uid://bwvl72y2ra7r"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_campina_detail"]
+frequency = 0.08
+fractal_octaves = 3
+fractal_gain = 0.45
+
+[resource]
+width = 256
+height = 256
+noise = SubResource("FastNoiseLite_campina_detail")
+seamless = true
+as_normal_map = true
+seamless_blend_skirt = 0.15
+bump_strength = 0.35

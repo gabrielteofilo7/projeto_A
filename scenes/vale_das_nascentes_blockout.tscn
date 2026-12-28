@@ -1,0 +1,47 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://addons/zylann.hterrain/hterrain.gd" id="1_ht"]
+[ext_resource type="Script" path="res://scripts/vale_das_nascentes_blockout.gd" id="2_blockout"]
+[ext_resource type="Resource" path="res://resources/vale_das_nascentes/data.hterrain" id="3_data"]
+[ext_resource type="Resource" path="res://resources/vale_das_nascentes/ground_texture_set.tres" id="4_ground_textures"]
+
+[sub_resource type="Environment" id="Environment_vale"]
+background_mode = 1
+background_color = Color(0.13, 0.19, 0.22, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.64, 0.69, 0.67, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+glow_enabled = false
+
+[node name="ValeDasNascentesBlockout" type="Node3D"]
+script = ExtResource("2_blockout")
+
+[node name="Terrain" type="Node3D" parent="."]
+position = Vector3(-32, 0, -32)
+scale = Vector3(0.25, 1, 0.25)
+script = ExtResource("1_ht")
+_terrain_data = ExtResource("3_data")
+chunk_size = 16
+collision_enabled = true
+collision_layer = 1
+collision_mask = 1
+shader_type = "Classic4"
+texture_set = ExtResource("4_ground_textures")
+cast_shadow = 1
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_vale")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.88, 0.64, 0.0)
+light_color = Color(1, 0.89, 0.72, 1)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(42, 49, 56)
+rotation = Vector3(-0.62, 0.62, 0.0)
+projection = 1
+size = 82.0
+current = true

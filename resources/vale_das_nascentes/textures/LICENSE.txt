@@ -1,0 +1,15 @@
+Poly Haven CC0 terrain textures
+
+The following texture sets are licensed under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Sources:
+- https://polyhaven.com/a/forest_ground_05
+- https://polyhaven.com/a/grass_ground
+- https://polyhaven.com/a/aerial_grass_rock
+- https://polyhaven.com/a/rocky_trail_02
+
+Poly Haven asset license:
+https://polyhaven.com/license
+
+Downloaded at 2K resolution. Files were verified against the official API MD5 values.

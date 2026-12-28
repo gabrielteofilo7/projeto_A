@@ -1,0 +1,71 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/vila_nova_character_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://scenes/vale_das_nascentes_blockout.tscn" id="2_vale"]
+[ext_resource type="Script" path="res://scripts/guerreiro.gd" id="3_player"]
+[ext_resource type="Script" path="res://scripts/enemy.gd" id="4_enemy"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_enemy"]
+radius = 0.4
+height = 1.6
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_enemy"]
+radius = 0.4
+height = 1.6
+
+[node name="VilaNovaCharacterTest" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="ValeDasNascentes" parent="." instance=ExtResource("2_vale")]
+
+[node name="Guerreiro" type="CharacterBody3D" parent="."]
+position = Vector3(-2, 2, 0)
+script = ExtResource("3_player")
+model_scene_path = "res://assets/models_converted/new-dark-warrior.glb"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Guerreiro"]
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Guerreiro"]
+mesh = SubResource("CapsuleMesh_player")
+
+[node name="Goblin" type="CharacterBody3D" parent="." groups=["enemies"]]
+position = Vector3(1, 2, 0)
+script = ExtResource("4_enemy")
+enemy_kind = "Goblin"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Goblin"]
+shape = SubResource("CapsuleShape3D_enemy")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Goblin"]
+mesh = SubResource("CapsuleMesh_enemy")
+
+[node name="Wolf" type="CharacterBody3D" parent="." groups=["enemies"]]
+position = Vector3(3, 2, 2)
+script = ExtResource("4_enemy")
+enemy_kind = "Wolf"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wolf"]
+shape = SubResource("CapsuleShape3D_enemy")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Wolf"]
+mesh = SubResource("CapsuleMesh_enemy")
+
+[node name="Rat" type="CharacterBody3D" parent="." groups=["enemies"]]
+position = Vector3(-4, 2, 2)
+script = ExtResource("4_enemy")
+enemy_kind = "Rat"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Rat"]
+shape = SubResource("CapsuleShape3D_enemy")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Rat"]
+mesh = SubResource("CapsuleMesh_enemy")
