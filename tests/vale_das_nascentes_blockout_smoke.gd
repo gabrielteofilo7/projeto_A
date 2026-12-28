@@ -96,6 +96,67 @@ func _run() -> void:
 			float(scene.get("atmosphere_sun_energy"))
 		)
 	)
+	var micro_details := scene.get_node_or_null("TerrainMicroDetails")
+	var rock_clusters_ready: bool = (
+		micro_details != null
+		and micro_details.has_node("RockCluster1")
+		and micro_details.has_node("RockCluster2")
+		and micro_details.has_node("RockCluster3")
+	)
+	var rock_material_ready := false
+	if micro_details != null:
+		for node in micro_details.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := node as MeshInstance3D
+			var material := mesh_instance.get_active_material(0)
+			if material is StandardMaterial3D:
+				var standard := material as StandardMaterial3D
+				if (
+					standard.albedo_texture != null
+					and standard.normal_texture != null
+					and standard.roughness_texture != null
+				):
+					rock_material_ready = true
+					break
+	var grass_patches := scene.get_node_or_null("GrassPatches")
+	var grass_patches_ready: bool = (
+		grass_patches != null
+		and grass_patches.has_node("GrassPatch1")
+		and grass_patches.has_node("GrassPatch2")
+		and grass_patches.has_node("GrassPatch3")
+	)
+	var grass_material_ready := false
+	if grass_patches != null:
+		for node in grass_patches.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := node as MeshInstance3D
+			var material := mesh_instance.get_active_material(0)
+			if material is StandardMaterial3D:
+				var standard := material as StandardMaterial3D
+				if (
+					standard.albedo_texture != null
+					and standard.normal_texture != null
+					and standard.roughness_texture != null
+				):
+					grass_material_ready = true
+					break
+	var water_surface := scene.get_node_or_null("WaterFeature/WaterSurface") as MeshInstance3D
+	var water_material := (
+		water_surface.get_active_material(0) as StandardMaterial3D
+		if water_surface != null
+		else null
+	)
+	var water_feature_ready: bool = (
+		water_surface != null
+		and water_surface.mesh is PlaneMesh
+		and water_material != null
+		and water_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+		and water_material.albedo_color.is_equal_approx(
+			scene.get("water_feature_color")
+		)
+		and is_equal_approx(
+			water_material.roughness,
+			float(scene.get("water_feature_roughness"))
+		)
+	)
 	var splat_texture: Texture2D = (
 		terrain_data.call("get_texture", 2, 0, false)
 		if terrain_data != null
@@ -187,6 +248,11 @@ func _run() -> void:
 		and ground_material_ready
 		and pbr_continuity_ready
 		and atmosphere_ready
+		and rock_clusters_ready
+		and rock_material_ready
+		and grass_patches_ready
+		and grass_material_ready
+		and water_feature_ready
 		and ground_layers_ready
 		and routes_ready
 		and routes_navigable
@@ -196,6 +262,7 @@ func _run() -> void:
 		print(
 			"BLOCKOUT_SMOKE_PASS: scene=true HTerrain=true editable_data=true resolution=257 "
 			+ "varied_relief=true ground_material=true pbr_continuity=true atmosphere=true "
+			+ "rock_micro_details=true grass_patches=true water_feature=true "
 			+ "ground_layers=true routes=3 max_grade=",
 			snappedf(maximum_route_grade, 0.01),
 			" at=", maximum_grade_location, " landmarks=5 heightmap_collision=true"
@@ -205,11 +272,13 @@ func _run() -> void:
 		push_error(
 			(
 				"BLOCKOUT_SMOKE_FAIL: terrain=%s editable=%s relief=%s material=%s layers=%s routes=%s "
-				+ "pbr=%s atmosphere=%s grade=%s(%s) landmarks=%s collision=%s"
+				+ "pbr=%s atmosphere=%s rocks=%s rock_material=%s grass=%s grass_material=%s "
+				+ "water=%s grade=%s(%s) landmarks=%s collision=%s"
 			)
 			% [terrain_ready, editable_heightmap, heights_vary, ground_material_ready,
 				ground_layers_ready, routes_ready, pbr_continuity_ready, atmosphere_ready,
-				routes_navigable,
+				rock_clusters_ready, rock_material_ready, grass_patches_ready,
+				grass_material_ready, water_feature_ready, routes_navigable,
 				snappedf(maximum_route_grade, 0.01), landmarks_ready, collision_ready]
 		)
 		quit(1)

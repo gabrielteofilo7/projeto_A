@@ -27,10 +27,34 @@ extends Node3D
 @export_range(0.0, 2.0, 0.05) var atmosphere_ambient_energy: float = 0.7
 @export_range(0.5, 2.0, 0.05) var atmosphere_sun_energy: float = 1.15
 @export var atmosphere_sun_color: Color = Color(1.0, 0.89, 0.72)
+@export_group("Terrain Micro Details")
+@export var rock_micro_detail_enabled: bool = true
+@export_range(1, 6, 1) var rock_cluster_count: int = 3
+@export_range(0.5, 1.5, 0.05) var rock_cluster_scale: float = 1.0
+@export var grass_patch_enabled: bool = true
+@export_range(1, 6, 1) var grass_patch_count: int = 3
+@export_range(0.5, 1.5, 0.05) var grass_patch_scale: float = 1.0
+@export_group("Water Feature")
+@export var water_feature_enabled: bool = true
+@export var water_feature_position: Vector3 = Vector3(-2.0, 0.0, 0.0)
+@export var water_feature_size: Vector2 = Vector2(7.5, 5.5)
+@export_range(-180.0, 180.0, 1.0) var water_feature_rotation: float = 0.0
+@export var water_feature_color: Color = Color(0.08, 0.36, 0.48, 0.72)
+@export_range(0.0, 1.0, 0.05) var water_feature_roughness: float = 0.18
 
 const HEIGHT_CHANNEL := 0
 const TERRAIN_NODE := NodePath("Terrain")
 const ROUTE_NAMES := ["main", "west_cleft", "southeast_karst"]
+const ROCK_CLUSTER_POSITIONS := [
+	Vector3(14.0, 0.0, -14.0),
+	Vector3(-16.0, 0.0, 16.0),
+	Vector3(17.0, 0.0, 4.0)
+]
+const GRASS_PATCH_POSITIONS := [
+	Vector3(-5.0, 0.0, 10.0),
+	Vector3(6.0, 0.0, -8.0),
+	Vector3(-12.0, 0.0, 18.0)
+]
 
 const MAIN_ROUTE := [
 	Vector3(2.0, 0.3, 28.0),
@@ -62,6 +86,9 @@ const SOUTHEAST_KARST_ROUTE := [
 func _ready() -> void:
 	_configure_ground_material()
 	_configure_atmosphere()
+	_build_micro_details()
+	_build_grass_patches()
+	_build_water_feature()
 	_build_blockout_visuals()
 
 
@@ -115,6 +142,165 @@ func _configure_atmosphere() -> void:
 		key_light.light_energy = atmosphere_sun_energy
 		key_light.shadow_enabled = true
 		key_light.directional_shadow_max_distance = 95.0
+
+
+func _build_micro_details() -> void:
+	if not rock_micro_detail_enabled:
+		return
+	var existing := get_node_or_null("TerrainMicroDetails")
+	if existing != null:
+		remove_child(existing)
+		existing.queue_free()
+
+	var details := Node3D.new()
+	details.name = "TerrainMicroDetails"
+	add_child(details)
+	var rock_material := _create_rock_material()
+	var cluster_limit := mini(rock_cluster_count, ROCK_CLUSTER_POSITIONS.size())
+	for cluster_index in range(cluster_limit):
+		var cluster_position: Vector3 = ROCK_CLUSTER_POSITIONS[cluster_index]
+		var cluster := Node3D.new()
+		cluster.name = "RockCluster%d" % (cluster_index + 1)
+		cluster.position = Vector3(
+			cluster_position.x,
+			_terrain_height_at(cluster_position.x, cluster_position.z),
+			cluster_position.z
+		)
+		details.add_child(cluster)
+
+		for rock_index in range(5):
+			var angle := TAU * float(rock_index) / 5.0
+			var radius := 0.65 + float(rock_index % 2) * 0.22
+			var rock := MeshInstance3D.new()
+			rock.name = "Rock%d" % (rock_index + 1)
+			var mesh := SphereMesh.new()
+			mesh.radius = (0.30 + float(rock_index % 3) * 0.07) * rock_cluster_scale
+			mesh.height = mesh.radius * 1.35
+			mesh.radial_segments = 12
+			mesh.rings = 6
+			rock.mesh = mesh
+			rock.material_override = rock_material
+			rock.position = Vector3(
+				cos(angle) * radius * rock_cluster_scale,
+				mesh.radius * 0.45,
+				sin(angle) * radius * rock_cluster_scale
+			)
+			rock.rotation = Vector3(
+				float(rock_index) * 0.17,
+				angle * 0.7,
+				float(rock_index % 2) * 0.09
+			)
+			rock.scale = Vector3(
+				1.0 + float(rock_index % 2) * 0.18,
+				0.72 + float(rock_index % 3) * 0.12,
+				0.86
+			)
+			cluster.add_child(rock)
+
+
+func _create_rock_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load(
+		"res://resources/vale_das_nascentes/textures/aerial_grass_rock-diff.jpg"
+	)
+	material.normal_texture = load(
+		"res://resources/vale_das_nascentes/textures/aerial_grass_rock-nor_gl.jpg"
+	)
+	material.roughness_texture = load(
+		"res://resources/vale_das_nascentes/textures/aerial_grass_rock-rough.jpg"
+	)
+	material.roughness = 0.86
+	material.uv1_scale = Vector3(2.5, 2.5, 2.5)
+	return material
+
+
+func _build_grass_patches() -> void:
+	if not grass_patch_enabled:
+		return
+	var existing := get_node_or_null("GrassPatches")
+	if existing != null:
+		remove_child(existing)
+		existing.queue_free()
+
+	var patches := Node3D.new()
+	patches.name = "GrassPatches"
+	add_child(patches)
+	var grass_material := _create_grass_material()
+	var patch_limit := mini(grass_patch_count, GRASS_PATCH_POSITIONS.size())
+	for patch_index in range(patch_limit):
+		var patch_position: Vector3 = GRASS_PATCH_POSITIONS[patch_index]
+		var patch := MeshInstance3D.new()
+		patch.name = "GrassPatch%d" % (patch_index + 1)
+		var mesh := PlaneMesh.new()
+		mesh.size = Vector2(5.2, 5.2) * grass_patch_scale
+		mesh.subdivide_width = 2
+		mesh.subdivide_depth = 2
+		patch.mesh = mesh
+		patch.material_override = grass_material
+		patch.position = Vector3(
+			patch_position.x,
+			_terrain_height_at(patch_position.x, patch_position.z) + 0.05,
+			patch_position.z
+		)
+		patch.rotation.y = deg_to_rad(float(patch_index) * 31.0)
+		patch.scale = Vector3(
+			1.0 + float(patch_index % 2) * 0.14,
+			1.0,
+			0.82 + float(patch_index % 3) * 0.10
+		)
+		patches.add_child(patch)
+
+
+func _create_grass_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load(
+		"res://resources/vale_das_nascentes/textures/grass_ground-diff.jpg"
+	)
+	material.normal_texture = load(
+		"res://resources/vale_das_nascentes/textures/grass_ground-nor_gl.jpg"
+	)
+	material.roughness_texture = load(
+		"res://resources/vale_das_nascentes/textures/grass_ground-rough.jpg"
+	)
+	material.roughness = 0.88
+	material.uv1_scale = Vector3(2.0, 2.0, 2.0)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
+
+
+func _build_water_feature() -> void:
+	if not water_feature_enabled:
+		return
+	var existing := get_node_or_null("WaterFeature")
+	if existing != null:
+		remove_child(existing)
+		existing.queue_free()
+
+	var feature := Node3D.new()
+	feature.name = "WaterFeature"
+	feature.position = Vector3(
+		water_feature_position.x,
+		_terrain_height_at(water_feature_position.x, water_feature_position.z) + 0.11,
+		water_feature_position.z
+	)
+	feature.rotation.y = deg_to_rad(water_feature_rotation)
+	add_child(feature)
+
+	var surface := MeshInstance3D.new()
+	surface.name = "WaterSurface"
+	var mesh := PlaneMesh.new()
+	mesh.size = water_feature_size
+	mesh.subdivide_width = 6
+	mesh.subdivide_depth = 6
+	surface.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = water_feature_color
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = water_feature_roughness
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	surface.material_override = material
+	feature.add_child(surface)
 
 
 func get_route_points() -> Dictionary:
