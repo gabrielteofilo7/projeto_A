@@ -3,6 +3,8 @@ extends CanvasLayer
 signal skill_requested(skill_index: int)
 signal basic_attack_requested
 signal interact_requested
+signal movement_mode_requested
+signal auto_attack_mode_requested
 
 const PANEL_COLOR := Color(0.035, 0.055, 0.065, 0.9)
 const BORDER_COLOR := Color(0.55, 0.38, 0.16, 0.95)
@@ -24,6 +26,9 @@ var player_marker: ColorRect
 var quest_marker: ColorRect
 var enemy_markers: Dictionary = {}
 var hotbar_buttons: Array[Button] = []
+var movement_mode_button: Button
+var auto_attack_mode_button: Button
+var version_label: Label
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var chat_label: Label
@@ -110,7 +115,7 @@ func update_target(target: Node) -> void:
 
 
 func update_cooldowns(remaining: Array[float]) -> void:
-	for index in range(min(hotbar_buttons.size(), remaining.size())):
+	for index in range(min(5, hotbar_buttons.size(), remaining.size())):
 		var button := hotbar_buttons[index]
 		var skill_icon := button.get_node_or_null("SkillIcon") as TextureRect
 		if skill_icon == null:
@@ -128,6 +133,8 @@ func update_cooldowns(remaining: Array[float]) -> void:
 			button.text = "%d\n%s" % [index + 1, _get_skill_name(index + 1)]
 			button.disabled = false
 			skill_icon.modulate = TEXT_COLOR
+	for index in range(5, hotbar_buttons.size()):
+		hotbar_buttons[index].disabled = true
 
 
 func update_target_health(target: Node) -> void:
@@ -156,6 +163,24 @@ func update_interaction_prompt(visible: bool, prompt: String) -> void:
 	interaction_prompt_label.text = prompt
 
 
+func update_movement_mode(wasd_enabled: bool) -> void:
+	movement_mode_button.text = "Movimento: %s" % ("WASD" if wasd_enabled else "Clique")
+	movement_mode_button.tooltip_text = (
+		"Alternar para movimento por clique."
+		if wasd_enabled
+		else "Alternar para movimento por WASD."
+	)
+
+
+func update_auto_attack_mode(enabled: bool) -> void:
+	auto_attack_mode_button.text = "Autoataque: %s" % ("Ligado" if enabled else "Desligado")
+	auto_attack_mode_button.tooltip_text = (
+		"Desativar ataques automáticos; clique direito continua disponível."
+		if enabled
+		else "Ativar ataques automáticos ao alvo selecionado em alcance."
+	)
+
+
 func add_chat_message(message: String) -> void:
 	var lines: Array[String] = []
 	for line in chat_label.text.split("\n", false):
@@ -181,6 +206,9 @@ func _build_interface() -> void:
 	_build_hotbar(root)
 	_build_interaction_prompt(root)
 	_build_inventory_panel(root)
+	_build_movement_mode_button(root)
+	_build_auto_attack_mode_button(root)
+	_build_version_label(root)
 
 
 func _build_player_panel(root: Control) -> void:
@@ -263,35 +291,46 @@ func _build_chat_panel(root: Control) -> void:
 
 
 func _build_hotbar(root: Control) -> void:
-	var panel := _make_panel(root, "Hotbar", Vector2(382, 620), Vector2(516, 82))
+	var panel := _make_panel(root, "Hotbar", Vector2(244, 620), Vector2(792, 82))
 	var content := HBoxContainer.new()
 	content.name = "HotbarButtons"
 	content.add_theme_constant_override("separation", 6)
 	panel.add_child(content)
-	for skill_index in range(1, 6):
+	for skill_index in range(1, 10):
 		var button := Button.new()
 		button.name = "Skill%dButton" % skill_index
-		button.text = "%d\n%s" % [skill_index, _get_skill_name(skill_index)]
+		button.text = (
+			"%d\n%s" % [skill_index, _get_skill_name(skill_index)]
+			if skill_index <= 5
+			else "%d\nVazio" % skill_index
+		)
 		button.custom_minimum_size = Vector2(72, 64)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 11)
-		button.tooltip_text = _get_skill_description(skill_index)
+		button.tooltip_text = (
+			_get_skill_description(skill_index)
+			if skill_index <= 5
+			else "Espaço de habilidade vazio."
+		)
 		_style_hud_button(button)
-		var skill_icon := TextureRect.new()
-		skill_icon.name = "SkillIcon"
-		skill_icon.texture = _make_skill_icon(skill_index)
-		skill_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		skill_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		skill_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		skill_icon.modulate = TEXT_COLOR
-		skill_icon.anchor_left = 1.0
-		skill_icon.anchor_right = 1.0
-		skill_icon.offset_left = -22
-		skill_icon.offset_right = -4
-		skill_icon.offset_top = 4
-		skill_icon.offset_bottom = 22
-		button.add_child(skill_icon)
-		button.pressed.connect(_on_skill_button_pressed.bind(skill_index))
+		if skill_index <= 5:
+			var skill_icon := TextureRect.new()
+			skill_icon.name = "SkillIcon"
+			skill_icon.texture = _make_skill_icon(skill_index)
+			skill_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			skill_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			skill_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			skill_icon.modulate = TEXT_COLOR
+			skill_icon.anchor_left = 1.0
+			skill_icon.anchor_right = 1.0
+			skill_icon.offset_left = -22
+			skill_icon.offset_right = -4
+			skill_icon.offset_top = 4
+			skill_icon.offset_bottom = 22
+			button.add_child(skill_icon)
+			button.pressed.connect(_on_skill_button_pressed.bind(skill_index))
+		else:
+			button.disabled = true
 		content.add_child(button)
 		hotbar_buttons.append(button)
 	var basic_button := Button.new()
@@ -304,6 +343,44 @@ func _build_hotbar(root: Control) -> void:
 	_style_hud_button(basic_button)
 	basic_button.pressed.connect(func(): basic_attack_requested.emit())
 	content.add_child(basic_button)
+
+
+func _build_movement_mode_button(root: Control) -> void:
+	movement_mode_button = Button.new()
+	movement_mode_button.name = "MovementModeToggle"
+	movement_mode_button.text = "Movimento: Clique"
+	movement_mode_button.position = Vector2(1096, 570)
+	movement_mode_button.custom_minimum_size = Vector2(150, 52)
+	movement_mode_button.tooltip_text = "Alternar para movimento por WASD."
+	_style_hud_button(movement_mode_button)
+	movement_mode_button.pressed.connect(func(): movement_mode_requested.emit())
+	root.add_child(movement_mode_button)
+
+
+func _build_auto_attack_mode_button(root: Control) -> void:
+	auto_attack_mode_button = Button.new()
+	auto_attack_mode_button.name = "AutoAttackModeToggle"
+	auto_attack_mode_button.position = Vector2(1096, 510)
+	auto_attack_mode_button.custom_minimum_size = Vector2(150, 52)
+	auto_attack_mode_button.add_theme_font_size_override("font_size", 12)
+	_style_hud_button(auto_attack_mode_button)
+	auto_attack_mode_button.pressed.connect(func(): auto_attack_mode_requested.emit())
+	root.add_child(auto_attack_mode_button)
+
+
+func _build_version_label(root: Control) -> void:
+	version_label = Label.new()
+	version_label.name = "VersionLabel"
+	version_label.text = "A Torre • v%s" % ProjectSettings.get_setting(
+		"application/config/version",
+		"0.1.0"
+	)
+	version_label.position = Vector2(20, 690)
+	version_label.custom_minimum_size = Vector2(180, 24)
+	version_label.add_theme_color_override("font_color", TEXT_COLOR)
+	version_label.add_theme_font_size_override("font_size", 12)
+	version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(version_label)
 
 
 func _build_inventory_panel(root: Control) -> void:

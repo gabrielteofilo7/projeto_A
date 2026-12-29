@@ -3,8 +3,6 @@ extends Node3D
 @onready var camera: Camera3D = $Camera3D
 @onready var guerreiro: CharacterBody3D = $Guerreiro
 
-const CAMERA_PITCH_MIN := deg_to_rad(8.0)
-const CAMERA_PITCH_MAX := deg_to_rad(65.0)
 const CAMERA_ROTATION_SENSITIVITY := 0.005
 const MOUSE_DRAG_THRESHOLD := 5.0
 const CAMERA_TARGET_HEIGHT := 0.8
@@ -14,7 +12,11 @@ const TERRAIN_HALF_SIZE := 20.0
 const TERRAIN_RESOLUTION := 64
 const CAMPFIRE_STONE_MATERIAL = preload("res://resources/materials/campfire_stone_material.tres")
 
-var camera_distance := 0.0
+@export_range(7.0, 20.0, 0.1) var camera_distance := 10.5
+@export_range(10.0, 65.0, 1.0) var camera_pitch_degrees := 35.0
+@export var wasd_movement_enabled := false
+
+var auto_basic_attack_enabled := true
 var camera_yaw := 0.0
 var camera_pitch := 0.0
 var right_mouse_pressed := false
@@ -22,7 +24,8 @@ var right_mouse_dragged := false
 var right_mouse_press_position := Vector2.ZERO
 var hud: CanvasLayer
 var selected_target: Node3D
-var skill_cooldowns: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var selected_target_ring: MeshInstance3D
+var skill_cooldowns: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var enemies_defeated := 0
 var quest_enemies_defeated := 0
 var quest_fragments_collected := 0
@@ -39,10 +42,8 @@ var attack_decal_texture: Texture2D
 
 
 func _ready() -> void:
-	var initial_offset := Vector3(10.0, 10.0, 10.0)
-	camera_distance = initial_offset.length()
-	camera_yaw = atan2(initial_offset.x, initial_offset.z)
-	camera_pitch = asin(initial_offset.y / camera_distance)
+	camera_yaw = deg_to_rad(45.0)
+	camera_pitch = deg_to_rad(camera_pitch_degrees)
 	_configure_terrain_noise()
 	_build_terrain()
 	attack_decal_texture = _create_attack_decal_texture()
@@ -54,7 +55,12 @@ func _ready() -> void:
 	hud.skill_requested.connect(activate_skill)
 	hud.basic_attack_requested.connect(_perform_basic_attack)
 	hud.interact_requested.connect(_interact_with_guard)
+	hud.movement_mode_requested.connect(_toggle_movement_mode)
+	hud.auto_attack_mode_requested.connect(_toggle_auto_attack_mode)
 	hud.initialize(self)
+	guerreiro.set_wasd_movement_enabled(wasd_movement_enabled)
+	hud.update_movement_mode(wasd_movement_enabled)
+	hud.update_auto_attack_mode(auto_basic_attack_enabled)
 	guerreiro.stats_changed.connect(_on_player_stats_changed)
 	guerreiro.defeated.connect(_on_player_defeated)
 	guerreiro.respawned.connect(_on_player_respawned)
@@ -91,6 +97,8 @@ func _process(delta: float) -> void:
 	hud.update_snapshot()
 	hud.update_target(selected_target)
 	hud.update_cooldowns(skill_cooldowns)
+	_update_selection_ring()
+	_try_auto_attack()
 
 	for loot_node in get_tree().get_nodes_in_group("loot"):
 		if loot_node is MeshInstance3D and guerreiro.global_position.distance_to(loot_node.global_position) <= 1.2:
@@ -141,12 +149,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_rotate_camera(event.relative)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		for skill_index in range(1, 6):
+		for skill_index in range(1, 10):
 			if event.is_action_pressed("skill_" + str(skill_index)):
 				activate_skill(skill_index)
 				return
+		if event.is_action_pressed("cycle_target"):
+			_cycle_target()
+			return
 		if event.is_action_pressed("interact"):
 			_interact_with_guard()
+
+
+func _input(event: InputEvent) -> void:
+	if (
+		event is InputEventKey
+		and event.pressed
+		and not event.echo
+		and event.keycode == KEY_TAB
+	):
+		_cycle_target()
+		get_viewport().set_input_as_handled()
 
 
 func _handle_world_click(screen_position: Vector2) -> void:
@@ -180,6 +202,59 @@ func _handle_world_click(screen_position: Vector2) -> void:
 func _select_target(target: Node3D) -> void:
 	selected_target = target if is_instance_valid(target) else null
 	hud.update_target(selected_target)
+	_update_selection_ring()
+
+
+func _cycle_target() -> void:
+	var enemies: Array[Node3D] = []
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy is Node3D and not enemy.is_queued_for_deletion():
+			enemies.append(enemy)
+	if enemies.is_empty():
+		_select_target(null)
+		hud.add_chat_message("Nenhum inimigo próximo.")
+		return
+	enemies.sort_custom(_sort_enemies_by_distance)
+	if not is_instance_valid(selected_target):
+		_select_target(enemies[0])
+		return
+	var current_index := enemies.find(selected_target)
+	var next_index := (current_index + 1) % enemies.size() if current_index >= 0 else 0
+	_select_target(enemies[next_index])
+
+
+func _sort_enemies_by_distance(a: Node3D, b: Node3D) -> bool:
+	return (
+		guerreiro.global_position.distance_to(a.global_position)
+		< guerreiro.global_position.distance_to(b.global_position)
+	)
+
+
+func _update_selection_ring() -> void:
+	if not is_instance_valid(selected_target):
+		if is_instance_valid(selected_target_ring):
+			selected_target_ring.hide()
+		return
+	if not is_instance_valid(selected_target_ring):
+		selected_target_ring = MeshInstance3D.new()
+		selected_target_ring.name = "SelectionRing"
+		selected_target_ring.add_to_group("selection_rings")
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = 0.62
+		ring_mesh.outer_radius = 0.78
+		selected_target_ring.mesh = ring_mesh
+		var ring_material := StandardMaterial3D.new()
+		ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ring_material.albedo_color = Color(0.28, 0.78, 1.0, 0.9)
+		ring_material.emission_enabled = true
+		ring_material.emission = Color(0.12, 0.56, 1.0)
+		ring_material.emission_energy_multiplier = 1.4
+		selected_target_ring.material_override = ring_material
+		selected_target_ring.rotation.x = PI * 0.5
+		add_child(selected_target_ring)
+	selected_target_ring.show()
+	selected_target_ring.global_position = selected_target.global_position + Vector3.DOWN * 0.75
 
 
 func _interact_with_guard() -> void:
@@ -248,9 +323,27 @@ func _perform_basic_attack() -> void:
 		hud.add_chat_message("Aproximando-se de %s." % target.display_name)
 		return
 	if guerreiro.perform_basic_attack(target):
-		_spawn_damage_number(target.global_position, 1, Color(1.0, 0.83, 0.31))
-		_spawn_attack_vfx(target.global_position)
-		hud.add_chat_message("Ataque básico: %s." % target.display_name)
+		_show_basic_attack_feedback(target)
+
+
+func _try_auto_attack() -> void:
+	if not auto_basic_attack_enabled:
+		return
+	var target := selected_target
+	if not is_instance_valid(target) or target.is_queued_for_deletion():
+		return
+	if not target.is_in_group("enemies"):
+		return
+	if guerreiro.global_position.distance_to(target.global_position) > 3.2:
+		return
+	if guerreiro.perform_basic_attack(target):
+		_show_basic_attack_feedback(target)
+
+
+func _show_basic_attack_feedback(target: Node3D) -> void:
+	_spawn_damage_number(target.global_position, 1, Color(1.0, 0.83, 0.31))
+	_spawn_attack_vfx(target.global_position)
+	hud.add_chat_message("Ataque básico: %s." % target.display_name)
 
 
 func activate_skill(skill_index: int) -> bool:
@@ -464,10 +557,20 @@ func _spawn_area_ring() -> void:
 
 func _rotate_camera(mouse_delta: Vector2) -> void:
 	camera_yaw -= mouse_delta.x * CAMERA_ROTATION_SENSITIVITY
-	camera_pitch = clamp(
-		camera_pitch + mouse_delta.y * CAMERA_ROTATION_SENSITIVITY,
-		CAMERA_PITCH_MIN,
-		CAMERA_PITCH_MAX
+
+
+func _toggle_movement_mode() -> void:
+	wasd_movement_enabled = not wasd_movement_enabled
+	guerreiro.set_wasd_movement_enabled(wasd_movement_enabled)
+	hud.update_movement_mode(wasd_movement_enabled)
+
+
+func _toggle_auto_attack_mode() -> void:
+	auto_basic_attack_enabled = not auto_basic_attack_enabled
+	hud.update_auto_attack_mode(auto_basic_attack_enabled)
+	hud.add_chat_message(
+		"Ataque automático %s."
+		% ("ativado" if auto_basic_attack_enabled else "desativado")
 	)
 
 

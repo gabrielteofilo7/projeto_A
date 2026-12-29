@@ -10,6 +10,9 @@ const ATTACK_RANGE := 1.65
 const LEASH_RANGE := 12.0
 const ATTACK_COOLDOWN := 1.35
 const ATTACK_DAMAGE := 7
+const STRONG_ATTACK_DAMAGE := 12
+const STRONG_ATTACK_TELEGRAPH_DELAY := 1.0
+const STRONG_ATTACK_RADIUS := 2.2
 const RESPAWN_DELAY := 8.0
 
 @export_enum("Goblin", "Wolf", "Rat") var enemy_kind := "Wolf"
@@ -39,6 +42,9 @@ var animation_tree: AnimationTree
 var animation_playback: AnimationNodeStateMachinePlayback
 var hit_flash_material: StandardMaterial3D
 var hit_flash_tween: Tween
+var strong_attack_counter := 0
+var strong_attack_pending := false
+var strong_attack_telegraph: MeshInstance3D
 
 
 func _ready() -> void:
@@ -107,8 +113,8 @@ func _physics_process(delta: float) -> void:
 			if attack_cooldown_remaining <= 0.0:
 				_play_model_animation("weapon-raise")
 				attack_animation_remaining = 0.3
-				player.take_damage(ATTACK_DAMAGE)
 				attack_cooldown_remaining = ATTACK_COOLDOWN
+				_perform_attack()
 	else:
 		var offset := global_position - patrol_center
 		var axis_offset := offset.dot(patrol_axis)
@@ -182,6 +188,65 @@ func take_damage(amount: int) -> void:
 		_respawn_after_delay()
 	elif is_instance_valid(player):
 		is_aggroed = true
+
+
+func _perform_attack() -> void:
+	if enemy_kind != "Goblin":
+		player.take_damage(ATTACK_DAMAGE)
+		return
+	strong_attack_counter += 1
+	if strong_attack_counter % 3 == 0:
+		_start_strong_attack()
+	else:
+		player.take_damage(ATTACK_DAMAGE)
+
+
+func _start_strong_attack() -> void:
+	if strong_attack_pending or not is_instance_valid(player):
+		return
+	strong_attack_pending = true
+	var impact_position := player.global_position
+	_spawn_strong_attack_telegraph(impact_position)
+	get_tree().create_timer(STRONG_ATTACK_TELEGRAPH_DELAY).timeout.connect(
+		func(): _resolve_strong_attack(impact_position)
+	)
+
+
+func _spawn_strong_attack_telegraph(impact_position: Vector3) -> void:
+	var telegraph := MeshInstance3D.new()
+	telegraph.name = "StrongAttackTelegraph"
+	telegraph.add_to_group("strong_attack_telegraphs")
+	var telegraph_mesh := CylinderMesh.new()
+	telegraph_mesh.top_radius = STRONG_ATTACK_RADIUS
+	telegraph_mesh.bottom_radius = STRONG_ATTACK_RADIUS
+	telegraph_mesh.height = 0.035
+	telegraph.mesh = telegraph_mesh
+	var telegraph_material := StandardMaterial3D.new()
+	telegraph_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	telegraph_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	telegraph_material.albedo_color = Color(0.95, 0.08, 0.04, 0.58)
+	telegraph_material.emission_enabled = true
+	telegraph_material.emission = Color(1.0, 0.03, 0.01)
+	telegraph_material.emission_energy_multiplier = 1.2
+	telegraph.material_override = telegraph_material
+	get_parent().add_child(telegraph)
+	telegraph.global_position = Vector3(
+		impact_position.x,
+		impact_position.y - 0.95,
+		impact_position.z
+	)
+	strong_attack_telegraph = telegraph
+
+
+func _resolve_strong_attack(impact_position: Vector3) -> void:
+	if is_instance_valid(strong_attack_telegraph):
+		strong_attack_telegraph.queue_free()
+	strong_attack_telegraph = null
+	strong_attack_pending = false
+	if not is_instance_valid(player) or is_defeated:
+		return
+	if player.global_position.distance_to(impact_position) <= STRONG_ATTACK_RADIUS:
+		player.take_damage(STRONG_ATTACK_DAMAGE)
 
 
 func _respawn_after_delay() -> void:

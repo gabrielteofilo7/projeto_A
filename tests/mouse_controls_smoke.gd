@@ -46,7 +46,7 @@ func _init() -> void:
 			if animation_name.begins_with("arm-swing"):
 				walk_exists = true
 
-	for skill_number in range(1, 6):
+	for skill_number in range(1, 10):
 		if not InputMap.has_action("skill_" + str(skill_number)):
 			print("MOUSE_CONTROLS_SMOKE_FAIL: missing_skill=", skill_number)
 			quit(1)
@@ -74,24 +74,10 @@ func _init() -> void:
 	main.call("_unhandled_input", drag)
 	press.pressed = false
 	main.call("_unhandled_input", press)
-	var drag_orbited: bool = (
-		not is_equal_approx(float(main.get("camera_yaw")), initial_yaw)
-		and not is_equal_approx(float(main.get("camera_pitch")), initial_pitch)
-	)
+	var drag_orbited: bool = not is_equal_approx(float(main.get("camera_yaw")), initial_yaw)
 	var drag_did_not_attack: bool = is_zero_approx(guerreiro.attack_cooldown_remaining)
-	var vertical_drag_is_inverted: bool = float(main.get("camera_pitch")) > initial_pitch
-
-	main.set("camera_pitch", 0.0)
-	main.call("_rotate_camera", Vector2(0.0, -10000.0))
-	var pitch_lower_bound: bool = is_equal_approx(
-		float(main.get("camera_pitch")),
-		deg_to_rad(8.0)
-	)
-	main.call("_rotate_camera", Vector2(0.0, 10000.0))
-	var pitch_upper_bound: bool = is_equal_approx(
-		float(main.get("camera_pitch")),
-		deg_to_rad(65.0)
-	)
+	var pitch_locked: bool = is_equal_approx(float(main.get("camera_pitch")), initial_pitch)
+	var camera_approached: bool = float(main.get("camera_distance")) < 17.0
 	main.call("_process", 1.0 / 60.0)
 
 	if (
@@ -101,20 +87,18 @@ func _init() -> void:
 		and short_click_attacked
 		and drag_orbited
 		and drag_did_not_attack
-		and vertical_drag_is_inverted
-		and pitch_upper_bound
-		and pitch_lower_bound
+		and pitch_locked
+		and camera_approached
 		and idle_exists
 		and walk_exists
 	):
-		print("MOUSE_CONTROLS_SMOKE_PASS: ground_click_move=true short_right_click_attack=true right_drag_orbit=true vertical_inverted=true pitch_clamped=true skills=1-5")
+		print("MOUSE_CONTROLS_SMOKE_PASS: ground_click_move=true short_right_click_attack=true right_drag_orbit=true pitch_locked=true camera_approached=true skills=1-9")
 		quit(0)
 	else:
 		print("MOUSE_CONTROLS_SMOKE_FAIL: moved=", moved,
 			" short_click_attacked=", short_click_attacked,
 			" drag_orbited=", drag_orbited,
 			" drag_did_not_attack=", drag_did_not_attack,
-			" vertical_drag_is_inverted=", vertical_drag_is_inverted,
-			" pitch_upper_bound=", pitch_upper_bound,
-			" pitch_lower_bound=", pitch_lower_bound)
+			" pitch_locked=", pitch_locked,
+			" camera_approached=", camera_approached)
 		quit(1)

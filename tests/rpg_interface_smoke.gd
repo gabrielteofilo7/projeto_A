@@ -20,16 +20,19 @@ func _init() -> void:
 		"ChatPanel",
 		"Hotbar",
 		"InteractionPrompt",
-		"InventoryPanel"
+		"InventoryPanel",
+		"MovementModeToggle",
+		"AutoAttackModeToggle",
+		"VersionLabel"
 	]
 	var hud_ready := true
 	for panel_name in required_panels:
 		hud_ready = hud_ready and hud.has_node(panel_name)
 
 	var buttons: Array[Node] = hud.find_children("*", "Button", true, false)
-	var all_button_states_styled := buttons.size() == 9
-	var all_button_tooltips_present := buttons.size() == 9
-	var button_styles_reused := buttons.size() == 9
+	var all_button_states_styled := buttons.size() >= 14
+	var all_button_tooltips_present := buttons.size() >= 14
+	var button_styles_reused := buttons.size() >= 14
 	var normal_style_reference: StyleBoxTexture
 	for button_node in buttons:
 		var button := button_node as Button
@@ -74,11 +77,46 @@ func _init() -> void:
 	else:
 		skill_icons_distinct = false
 
+	var skill_slots_visible := true
+	var empty_slots_visible := true
+	for skill_index in range(1, 10):
+		var skill_button := hud.get_node(
+			"Hotbar/HotbarButtons/Skill%dButton" % skill_index
+		) as Button
+		skill_slots_visible = skill_slots_visible and skill_button != null
+		if skill_index >= 6:
+			empty_slots_visible = (
+				empty_slots_visible
+				and skill_button.disabled
+				and skill_button.text.contains("Vazio")
+			)
+
+	var version_label := hud.get_node("VersionLabel") as Label
+	var version_visible := version_label.visible and version_label.text.contains("v0.1.0")
+
+	var movement_toggle := hud.get_node("MovementModeToggle") as Button
+	movement_toggle.pressed.emit()
+	var movement_toggle_works := bool(scene.get("wasd_movement_enabled"))
+	movement_toggle.pressed.emit()
+	var auto_attack_toggle := hud.get_node("AutoAttackModeToggle") as Button
+	var auto_attack_toggle_default := (
+		bool(scene.get("auto_basic_attack_enabled"))
+		and auto_attack_toggle.text == "Autoataque: Ligado"
+	)
+
 	var camera := scene.get_node("Camera3D") as Camera3D
 	var target_screen_position := camera.unproject_position(first_enemy.global_position)
 	scene.call("_handle_world_click", target_screen_position)
 	var enemy_selected: bool = scene.get("selected_target") == first_enemy
 	var target_panel_visible: bool = hud.get_node("TargetPanel").visible
+	var tab_key := InputEventKey.new()
+	tab_key.keycode = KEY_TAB
+	tab_key.pressed = true
+	scene.call("_input", tab_key)
+	var tab_cycles_target: bool = scene.get("selected_target") != first_enemy
+	var selection_ring := scene.get("selected_target_ring") as MeshInstance3D
+	var selection_ring_visible := is_instance_valid(selection_ring) and selection_ring.visible
+	scene.call("_select_target", first_enemy)
 
 	var key_attack := InputEventKey.new()
 	key_attack.keycode = KEY_1
@@ -139,11 +177,18 @@ func _init() -> void:
 		hud_ready
 		and enemy_selected
 		and target_panel_visible
+		and tab_cycles_target
+		and selection_ring_visible
 		and all_button_states_styled
 		and button_styles_reused
 		and button_gradient_visible
 		and all_button_tooltips_present
 		and skill_icons_distinct
+		and skill_slots_visible
+		and empty_slots_visible
+		and version_visible
+		and movement_toggle_works
+		and auto_attack_toggle_default
 		and hotkey_skill_works
 		and skill_cooldown_blocks_repeat
 		and cooldown_disables_button
@@ -161,17 +206,24 @@ func _init() -> void:
 		and charge_works
 		and level_up_works
 	):
-		print("RPG_INTERFACE_SMOKE_PASS: hud=true target=true button_styles=true shared_gradient=true tooltips=true skill_icons=true hotkey=true cooldown=true cooldown_disabled=true icon_dimmed=true cooldown_reenabled=true icon_restored=true aoe=true resource=true inventory=true inventory_close=true basic_attack_button=true interaction_button=true heal=true range_check=true charge=true level_up=true")
+		print("RPG_INTERFACE_SMOKE_PASS: hud=true target=true tab=true ring=true button_styles=true shared_gradient=true tooltips=true skill_icons=true slots=9 empty=4 version=true movement_toggle=true auto_attack_toggle=true hotkey=true cooldown=true cooldown_disabled=true icon_dimmed=true cooldown_reenabled=true icon_restored=true aoe=true resource=true inventory=true inventory_close=true basic_attack_button=true interaction_button=true heal=true range_check=true charge=true level_up=true")
 		quit(0)
 	else:
 		print(
 			"RPG_INTERFACE_SMOKE_FAIL: hud=", hud_ready,
 			" target=", enemy_selected,
 			" target_panel=", target_panel_visible,
+			" tab=", tab_cycles_target,
+			" ring=", selection_ring_visible,
 			" button_styles=", all_button_states_styled,
 			" shared_gradient=", button_styles_reused and button_gradient_visible,
 			" tooltips=", all_button_tooltips_present,
 			" skill_icons=", skill_icons_distinct,
+			" skill_slots=", skill_slots_visible,
+			" empty_slots=", empty_slots_visible,
+			" version=", version_visible,
+			" movement_toggle=", movement_toggle_works,
+			" auto_attack_toggle=", auto_attack_toggle_default,
 			" hotkey=", hotkey_skill_works,
 			" cooldown=", skill_cooldown_blocks_repeat,
 			" cooldown_disabled=", cooldown_disables_button,

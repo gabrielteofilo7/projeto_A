@@ -14,6 +14,7 @@ const ATTACK_DAMAGE := 1
 
 @export_file("*.glb") var model_scene_path := \
 	"res://assets/models_converted/fantasy-mmo-city-and-townsfolk-forest-ranger-ea5698b1.glb"
+@export var wasd_movement_enabled := false
 
 var attack_cooldown_remaining := 0.0
 var max_hp := 100
@@ -65,10 +66,12 @@ func _physics_process(delta: float) -> void:
 	attack_animation_remaining = maxf(0.0, attack_animation_remaining - delta)
 	resource = min(max_resource, resource + delta * 2.0)
 
-	var input_vector := Vector2(
-		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
-	)
+	var input_vector := Vector2.ZERO
+	if wasd_movement_enabled:
+		input_vector = Vector2(
+			Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+			Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+		)
 
 	if input_vector.length() > 1.0:
 		input_vector = input_vector.normalized()
@@ -234,6 +237,13 @@ func _reset_leg_movement() -> void:
 func move_to_world_point(world_position: Vector3) -> void:
 	movement_target = world_position
 	has_movement_target = true
+
+
+func set_wasd_movement_enabled(enabled: bool) -> void:
+	wasd_movement_enabled = enabled
+	if not enabled:
+		return
+	has_movement_target = false
 
 
 func perform_basic_attack(target: Node3D = null) -> bool:
