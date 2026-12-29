@@ -2,6 +2,7 @@ extends Node3D
 
 @onready var camera: Camera3D = $Camera3D
 @onready var guerreiro: CharacterBody3D = $Guerreiro
+@onready var player_name_label: Label3D = $Guerreiro/PlayerNameLabel
 
 const CAMERA_ROTATION_SENSITIVITY := 0.005
 const MOUSE_DRAG_THRESHOLD := 5.0
@@ -66,6 +67,7 @@ var attack_decal_texture: Texture2D
 func _ready() -> void:
 	camera_yaw = deg_to_rad(45.0)
 	camera_pitch = deg_to_rad(camera_pitch_degrees)
+	_update_player_name_label()
 	_configure_terrain_noise()
 	_build_terrain()
 	_add_ground_decorations()
@@ -838,10 +840,15 @@ func _award_xp(amount: int) -> void:
 	while xp >= xp_to_next_level:
 		xp -= xp_to_next_level
 		player_level += 1
+		_update_player_name_label()
 		xp_to_next_level = 100 + (player_level - 1) * 50
 		guerreiro.max_hp += 10
 		guerreiro.restore_health(10)
 		hud.add_chat_message("Nível %d alcançado!" % player_level)
+
+
+func _update_player_name_label() -> void:
+	player_name_label.text = "Guerreiro | Nível %d" % player_level
 
 
 func _update_mission_status() -> void:
