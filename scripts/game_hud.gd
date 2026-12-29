@@ -280,7 +280,7 @@ func _build_quest_panel(root: Control) -> void:
 
 
 func _build_chat_panel(root: Control) -> void:
-	var panel := _make_panel(root, "ChatPanel", Vector2(20, 528), Vector2(350, 164))
+	var panel := _make_panel(root, "ChatPanel", Vector2(20, 430), Vector2(350, 164))
 	var content := _make_vbox(panel, 6)
 	var heading := _make_label("REGISTRO DE AVENTURA", 11)
 	content.add_child(heading)

@@ -24,6 +24,7 @@ func _init() -> void:
 		and not wolf_machine.has_node("Attack")
 	)
 
+	scene.set("auto_basic_attack_enabled", false)
 	scene.call("_perform_basic_attack")
 	await physics_frame
 	var particles: Array = get_nodes_in_group("attack_particles")
@@ -41,10 +42,14 @@ func _init() -> void:
 	)
 
 	await create_timer(1.1).timeout
+	await process_frame
+	var remaining_particles := get_nodes_in_group("attack_particles").size()
+	var remaining_decals := get_nodes_in_group("attack_decals").size()
+	var hit_flash_alpha: float = goblin.hit_flash_material.albedo_color.a
 	var vfx_cleaned_up: bool = (
-		get_nodes_in_group("attack_particles").is_empty()
-		and get_nodes_in_group("attack_decals").is_empty()
-		and goblin.hit_flash_material.albedo_color.a < 0.01
+		remaining_particles == 0
+		and remaining_decals == 0
+		and hit_flash_alpha < 0.01
 	)
 
 	if state_machines_ready and hit_flash_active and attack_vfx_ready and vfx_cleaned_up:
@@ -55,6 +60,9 @@ func _init() -> void:
 			"GATE_C_SMOKE_FAIL: state_machines=", state_machines_ready,
 			" hit_flash=", hit_flash_active,
 			" particles_and_decal=", attack_vfx_ready,
-			" cleanup=", vfx_cleaned_up
+			" cleanup=", vfx_cleaned_up,
+			" remaining_particles=", remaining_particles,
+			" remaining_decals=", remaining_decals,
+			" hit_flash_alpha=", hit_flash_alpha
 		)
 		quit(1)

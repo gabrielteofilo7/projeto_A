@@ -9,6 +9,9 @@ func _init() -> void:
 
 	var hud := scene.get_node("GameHUD/HUDRoot")
 	var hud_layer := scene.get_node("GameHUD")
+	var chat_rect := (hud.get_node("ChatPanel") as Control).get_global_rect()
+	var hotbar_rect := (hud.get_node("Hotbar") as Control).get_global_rect()
+	var chat_hotbar_separated := not chat_rect.intersects(hotbar_rect)
 	var player := scene.get_node("Guerreiro") as CharacterBody3D
 	var first_enemy := scene.get_node("Inimigo") as CharacterBody3D
 	var second_enemy := scene.get_node("InimigoPatrulha") as CharacterBody3D
@@ -175,6 +178,7 @@ func _init() -> void:
 
 	if (
 		hud_ready
+		and chat_hotbar_separated
 		and enemy_selected
 		and target_panel_visible
 		and tab_cycles_target
@@ -206,11 +210,12 @@ func _init() -> void:
 		and charge_works
 		and level_up_works
 	):
-		print("RPG_INTERFACE_SMOKE_PASS: hud=true target=true tab=true ring=true button_styles=true shared_gradient=true tooltips=true skill_icons=true slots=9 empty=4 version=true movement_toggle=true auto_attack_toggle=true hotkey=true cooldown=true cooldown_disabled=true icon_dimmed=true cooldown_reenabled=true icon_restored=true aoe=true resource=true inventory=true inventory_close=true basic_attack_button=true interaction_button=true heal=true range_check=true charge=true level_up=true")
+		print("RPG_INTERFACE_SMOKE_PASS: hud=true chat_hotbar_separated=true target=true tab=true ring=true button_styles=true shared_gradient=true tooltips=true skill_icons=true slots=9 empty=4 version=true movement_toggle=true auto_attack_toggle=true hotkey=true cooldown=true cooldown_disabled=true icon_dimmed=true cooldown_reenabled=true icon_restored=true aoe=true resource=true inventory=true inventory_close=true basic_attack_button=true interaction_button=true heal=true range_check=true charge=true level_up=true")
 		quit(0)
 	else:
 		print(
 			"RPG_INTERFACE_SMOKE_FAIL: hud=", hud_ready,
+			" chat_hotbar_separated=", chat_hotbar_separated,
 			" target=", enemy_selected,
 			" target_panel=", target_panel_visible,
 			" tab=", tab_cycles_target,
