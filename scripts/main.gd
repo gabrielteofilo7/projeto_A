@@ -12,7 +12,7 @@ const TERRAIN_HALF_SIZE := 20.0
 const TERRAIN_RESOLUTION := 64
 const CAMPFIRE_STONE_MATERIAL = preload("res://resources/materials/campfire_stone_material.tres")
 
-@export_range(7.0, 20.0, 0.1) var camera_distance := 10.5
+@export_range(7.0, 20.0, 0.1) var camera_distance := 7.5
 @export_range(10.0, 65.0, 1.0) var camera_pitch_degrees := 35.0
 @export var wasd_movement_enabled := false
 

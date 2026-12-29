@@ -77,8 +77,18 @@ func _init() -> void:
 	var drag_orbited: bool = not is_equal_approx(float(main.get("camera_yaw")), initial_yaw)
 	var drag_did_not_attack: bool = is_zero_approx(guerreiro.attack_cooldown_remaining)
 	var pitch_locked: bool = is_equal_approx(float(main.get("camera_pitch")), initial_pitch)
-	var camera_approached: bool = float(main.get("camera_distance")) < 17.0
-	main.call("_process", 1.0 / 60.0)
+	var camera_approached: bool = float(main.get("camera_distance")) <= 8.0
+	main.call("_process", 1.0)
+	var viewport_size := camera.get_viewport().get_visible_rect().size
+	var viewport_center := viewport_size * 0.5
+	var camera_target_world := guerreiro.global_position + Vector3.UP * 0.8
+	var camera_target_screen := camera.unproject_position(camera_target_world)
+	var camera_centered := camera_target_screen.distance_to(viewport_center) <= 2.0
+	var player_bottom_screen := camera.unproject_position(guerreiro.global_position)
+	var player_top_screen := camera.unproject_position(guerreiro.global_position + Vector3.UP * 1.8)
+	var player_screen_height := player_top_screen.distance_to(player_bottom_screen)
+	var player_height_fraction := player_screen_height / maxf(viewport_size.y, 1.0)
+	var player_large_enough := player_height_fraction >= 0.16
 
 	if (
 		InputMap.has_action("move_left_mouse")
@@ -89,10 +99,12 @@ func _init() -> void:
 		and drag_did_not_attack
 		and pitch_locked
 		and camera_approached
+		and camera_centered
+		and player_large_enough
 		and idle_exists
 		and walk_exists
 	):
-		print("MOUSE_CONTROLS_SMOKE_PASS: ground_click_move=true short_right_click_attack=true right_drag_orbit=true pitch_locked=true camera_approached=true skills=1-9")
+		print("MOUSE_CONTROLS_SMOKE_PASS: ground_click_move=true short_right_click_attack=true right_drag_orbit=true pitch_locked=true camera_approached=true camera_centered=true player_large=true skills=1-9")
 		quit(0)
 	else:
 		print("MOUSE_CONTROLS_SMOKE_FAIL: moved=", moved,
@@ -100,5 +112,7 @@ func _init() -> void:
 			" drag_orbited=", drag_orbited,
 			" drag_did_not_attack=", drag_did_not_attack,
 			" pitch_locked=", pitch_locked,
-			" camera_approached=", camera_approached)
+			" camera_approached=", camera_approached,
+			" camera_centered=", camera_centered,
+			" player_height_fraction=", snappedf(player_height_fraction, 0.01))
 		quit(1)
