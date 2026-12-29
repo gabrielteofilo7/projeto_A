@@ -14,6 +14,9 @@ const ATTACK_DAMAGE := 1
 
 @export_file("*.glb") var model_scene_path := \
 	"res://assets/models_converted/fantasy-mmo-city-and-townsfolk-forest-ranger-ea5698b1.glb"
+@export var model_scale := 0.9
+@export var model_vertical_offset := 0.0
+@export var model_orientation_offset := Vector3.ZERO
 @export var wasd_movement_enabled := false
 
 var attack_cooldown_remaining := 0.0
@@ -41,22 +44,89 @@ func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 1
 	spawn_position = global_position
-	var ranger_scene := load(model_scene_path) as PackedScene
-	if ranger_scene:
-		var ranger := ranger_scene.instantiate()
-		ranger.name = "ModeloGuerreiro"
-		ranger.scale = Vector3.ONE * 0.9
-		add_child(ranger)
-		model_node = ranger
+	var model_scene := load(model_scene_path) as PackedScene
+	if model_scene:
+		var model_root := Node3D.new()
+		model_root.name = "ModeloGuerreiro"
+		model_root.scale = Vector3.ONE * model_scale
+		model_root.position.y = model_vertical_offset
+		add_child(model_root)
+
+		var orientation_root := Node3D.new()
+		orientation_root.name = "AxisCorrection"
+		orientation_root.rotation = model_orientation_offset
+		model_root.add_child(orientation_root)
+
+		var imported_model := model_scene.instantiate()
+		imported_model.name = "ImportedWarrior"
+		orientation_root.add_child(imported_model)
+		model_node = model_root
 		model_node.rotation.y = PI
-		_collect_leg_nodes(ranger)
-		animation_player = _find_animation_player(ranger)
+		_collect_leg_nodes(model_root)
+		animation_player = _find_animation_player(model_root)
+		_preserve_animated_rest_pose()
 		_setup_animation_tree("arm-swing", PackedStringArray(["weapon-raise", "attack"]))
-		_setup_hit_flash(ranger)
+		_setup_hit_flash(model_root)
 		_play_model_animation("idle")
 		var placeholder := get_node_or_null("MeshInstance3D")
 		if placeholder:
 			placeholder.visible = false
+
+
+func _preserve_animated_rest_pose() -> void:
+	if animation_player == null:
+		return
+	var idle_name := _resolve_animation_name("idle")
+	if idle_name.is_empty():
+		return
+	var idle_animation := animation_player.get_animation(idle_name)
+	if idle_animation == null:
+		return
+
+	var rest_position_tracks: Array[Dictionary] = []
+	for track_index in range(idle_animation.get_track_count()):
+		var track_type := idle_animation.track_get_type(track_index)
+		var path := idle_animation.track_get_path(track_index)
+		var is_position_track := track_type == Animation.TYPE_POSITION_3D
+		if track_type == Animation.TYPE_VALUE and path.get_subname_count() > 0:
+			is_position_track = (
+				path.get_subname(path.get_subname_count() - 1) == "position"
+			)
+		if not is_position_track or idle_animation.track_get_key_count(track_index) == 0:
+			continue
+		rest_position_tracks.append({
+			"type": track_type,
+			"path": path,
+			"value": idle_animation.track_get_key_value(track_index, 0),
+		})
+
+	for animation_name in animation_player.get_animation_list():
+		if animation_name == idle_name:
+			continue
+		var animation := animation_player.get_animation(animation_name)
+		if animation == null:
+			continue
+		for rest_track in rest_position_tracks:
+			var path: NodePath = rest_track["path"]
+			var target_track := -1
+			for track_index in range(animation.get_track_count()):
+				if (
+					animation.track_get_path(track_index) == path
+					and animation.track_get_type(track_index) == rest_track["type"]
+				):
+					target_track = track_index
+					break
+			if target_track < 0:
+				target_track = animation.add_track(rest_track["type"])
+				animation.track_set_path(target_track, path)
+				animation.track_set_interpolation_type(
+					target_track, Animation.INTERPOLATION_LINEAR
+				)
+			for key_index in range(animation.track_get_key_count(target_track) - 1, -1, -1):
+				animation.track_remove_key(target_track, key_index)
+			var end_time := maxf(animation.length, 0.001)
+			animation.track_insert_key(target_track, 0.0, rest_track["value"])
+			animation.track_insert_key(target_track, end_time, rest_track["value"])
 
 
 func _physics_process(delta: float) -> void:
@@ -108,24 +178,25 @@ func _update_movement_animation(delta: float) -> void:
 		movement_cycle_time += delta * 7.0
 		var target_position := global_position + horizontal_velocity.normalized()
 		if model_node:
+			target_position.y = model_node.global_position.y
 			model_node.look_at(target_position, Vector3.UP)
 			model_node.rotate_y(PI)
 		if attack_animation_remaining <= 0.0:
 			_play_model_animation("arm-swing")
 		_update_leg_movement(movement_cycle_time)
 		if model_node:
-			model_node.position.y = abs(sin(movement_cycle_time)) * 0.035
+			model_node.position.y = model_vertical_offset + abs(sin(movement_cycle_time)) * 0.035
 	else:
 		movement_cycle_time = 0.0
 		if attack_animation_remaining > 0.0:
 			_reset_leg_movement()
 			if model_node:
-				model_node.position.y = 0.0
+				model_node.position.y = model_vertical_offset
 			return
 		_play_model_animation("idle")
 		_reset_leg_movement()
 		if model_node:
-			model_node.position.y = 0.0
+			model_node.position.y = model_vertical_offset
 
 
 func _find_animation_player(root: Node) -> AnimationPlayer:
