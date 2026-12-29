@@ -212,7 +212,12 @@ func _build_interface() -> void:
 
 
 func _build_player_panel(root: Control) -> void:
-	var panel := _make_panel(root, "PlayerPanel", Vector2(20, 16), Vector2(310, 142))
+	var panel := _make_panel(
+		root,
+		"PlayerPanel",
+		Control.PRESET_TOP_LEFT,
+		Vector4(16, 16, 326, 158)
+	)
 	var content := _make_vbox(panel, 8)
 	var heading := HBoxContainer.new()
 	content.add_child(heading)
@@ -231,7 +236,12 @@ func _build_player_panel(root: Control) -> void:
 
 
 func _build_target_panel(root: Control) -> void:
-	target_panel = _make_panel(root, "TargetPanel", Vector2(430, 16), Vector2(420, 105))
+	target_panel = _make_panel(
+		root,
+		"TargetPanel",
+		Control.PRESET_CENTER_TOP,
+		Vector4(-210, 16, 210, 121)
+	)
 	var content := _make_vbox(target_panel, 7)
 	target_name_label = _make_label("Alvo", 16)
 	content.add_child(target_name_label)
@@ -241,7 +251,12 @@ func _build_target_panel(root: Control) -> void:
 
 
 func _build_minimap(root: Control) -> void:
-	var panel := _make_panel(root, "MinimapPanel", Vector2(1030, 16), Vector2(230, 150))
+	var panel := _make_panel(
+		root,
+		"MinimapPanel",
+		Control.PRESET_TOP_RIGHT,
+		Vector4(-246, 16, -16, 166)
+	)
 	var content := _make_vbox(panel, 5)
 	var heading := _make_label("CAMPINA DOS VENTOS", 12)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -273,14 +288,24 @@ func _build_minimap(root: Control) -> void:
 
 
 func _build_quest_panel(root: Control) -> void:
-	var panel := _make_panel(root, "QuestPanel", Vector2(1030, 176), Vector2(230, 140))
+	var panel := _make_panel(
+		root,
+		"QuestPanel",
+		Control.PRESET_TOP_RIGHT,
+		Vector4(-246, 176, -16, 316)
+	)
 	quest_label = _make_label("", 13)
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(quest_label)
 
 
 func _build_chat_panel(root: Control) -> void:
-	var panel := _make_panel(root, "ChatPanel", Vector2(20, 430), Vector2(350, 164))
+	var panel := _make_panel(
+		root,
+		"ChatPanel",
+		Control.PRESET_BOTTOM_LEFT,
+		Vector4(16, -280, 366, -116)
+	)
 	var content := _make_vbox(panel, 6)
 	var heading := _make_label("REGISTRO DE AVENTURA", 11)
 	content.add_child(heading)
@@ -291,7 +316,12 @@ func _build_chat_panel(root: Control) -> void:
 
 
 func _build_hotbar(root: Control) -> void:
-	var panel := _make_panel(root, "Hotbar", Vector2(244, 620), Vector2(792, 82))
+	var panel := _make_panel(
+		root,
+		"Hotbar",
+		Control.PRESET_CENTER_BOTTOM,
+		Vector4(-403, -98, 403, -16)
+	)
 	var content := HBoxContainer.new()
 	content.name = "HotbarButtons"
 	content.add_theme_constant_override("separation", 6)
@@ -349,8 +379,12 @@ func _build_movement_mode_button(root: Control) -> void:
 	movement_mode_button = Button.new()
 	movement_mode_button.name = "MovementModeToggle"
 	movement_mode_button.text = "Movimento: Clique"
-	movement_mode_button.position = Vector2(1096, 570)
-	movement_mode_button.custom_minimum_size = Vector2(150, 52)
+	movement_mode_button.custom_minimum_size = Vector2(180, 28)
+	movement_mode_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	movement_mode_button.offset_left = 415
+	movement_mode_button.offset_top = -90
+	movement_mode_button.offset_right = 595
+	movement_mode_button.offset_bottom = -55
 	movement_mode_button.tooltip_text = "Alternar para movimento por WASD."
 	_style_hud_button(movement_mode_button)
 	movement_mode_button.pressed.connect(func(): movement_mode_requested.emit())
@@ -360,8 +394,12 @@ func _build_movement_mode_button(root: Control) -> void:
 func _build_auto_attack_mode_button(root: Control) -> void:
 	auto_attack_mode_button = Button.new()
 	auto_attack_mode_button.name = "AutoAttackModeToggle"
-	auto_attack_mode_button.position = Vector2(1096, 510)
-	auto_attack_mode_button.custom_minimum_size = Vector2(150, 52)
+	auto_attack_mode_button.custom_minimum_size = Vector2(180, 28)
+	auto_attack_mode_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	auto_attack_mode_button.offset_left = 415
+	auto_attack_mode_button.offset_top = -129
+	auto_attack_mode_button.offset_right = 595
+	auto_attack_mode_button.offset_bottom = -94
 	auto_attack_mode_button.add_theme_font_size_override("font_size", 12)
 	_style_hud_button(auto_attack_mode_button)
 	auto_attack_mode_button.pressed.connect(func(): auto_attack_mode_requested.emit())
@@ -375,7 +413,11 @@ func _build_version_label(root: Control) -> void:
 		"application/config/version",
 		"0.1.0"
 	)
-	version_label.position = Vector2(20, 690)
+	version_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	version_label.offset_left = 16
+	version_label.offset_top = -36
+	version_label.offset_right = 196
+	version_label.offset_bottom = -12
 	version_label.custom_minimum_size = Vector2(180, 24)
 	version_label.add_theme_color_override("font_color", TEXT_COLOR)
 	version_label.add_theme_font_size_override("font_size", 12)
@@ -387,14 +429,23 @@ func _build_inventory_panel(root: Control) -> void:
 	var button := Button.new()
 	button.name = "InventoryToggle"
 	button.text = "Mochila"
-	button.position = Vector2(1096, 630)
-	button.custom_minimum_size = Vector2(150, 52)
+	button.custom_minimum_size = Vector2(180, 28)
+	button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	button.offset_left = 415
+	button.offset_top = -51
+	button.offset_right = 595
+	button.offset_bottom = -16
 	button.tooltip_text = "Abrir ou fechar a mochila."
 	_style_hud_button(button)
 	button.pressed.connect(_toggle_inventory)
 	root.add_child(button)
 
-	inventory_panel = _make_panel(root, "InventoryPanel", Vector2(390, 188), Vector2(500, 330))
+	inventory_panel = _make_panel(
+		root,
+		"InventoryPanel",
+		Control.PRESET_CENTER,
+		Vector4(-250, -165, 250, 165)
+	)
 	var content := _make_vbox(inventory_panel, 12)
 	content.name = "InventoryContents"
 	content.add_child(_make_label("MOCHILA", 20))
@@ -414,7 +465,12 @@ func _build_inventory_panel(root: Control) -> void:
 
 
 func _build_interaction_prompt(root: Control) -> void:
-	interaction_prompt = _make_panel(root, "InteractionPrompt", Vector2(430, 554), Vector2(420, 52))
+	interaction_prompt = _make_panel(
+		root,
+		"InteractionPrompt",
+		Control.PRESET_CENTER_BOTTOM,
+		Vector4(-210, -166, 210, -114)
+	)
 	var content := HBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
 	interaction_prompt.add_child(content)
@@ -504,11 +560,19 @@ func _make_skill_icon(skill_index: int) -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-func _make_panel(parent: Control, panel_name: String, panel_position: Vector2, panel_size: Vector2) -> PanelContainer:
+func _make_panel(
+	parent: Control,
+	panel_name: String,
+	anchor_preset: Control.LayoutPreset,
+	offsets: Vector4
+) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = panel_name
-	panel.position = panel_position
-	panel.size = panel_size
+	panel.set_anchors_and_offsets_preset(anchor_preset)
+	panel.offset_left = offsets.x
+	panel.offset_top = offsets.y
+	panel.offset_right = offsets.z
+	panel.offset_bottom = offsets.w
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = PANEL_COLOR

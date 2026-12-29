@@ -9,6 +9,21 @@ func _init() -> void:
 
 	var hud := scene.get_node("GameHUD/HUDRoot")
 	var hud_layer := scene.get_node("GameHUD")
+	var initial_window_size := root.size
+	var responsive_geometry_results: Dictionary = {}
+	var responsive_geometry_pass := true
+	for viewport_size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		root.size = viewport_size
+		await process_frame
+		await process_frame
+		var geometry := _check_hud_geometry(hud, viewport_size)
+		var result_key := "%dx%d" % [viewport_size.x, viewport_size.y]
+		responsive_geometry_results[result_key] = geometry
+		responsive_geometry_pass = responsive_geometry_pass and geometry.passed
+	root.size = initial_window_size
+	await process_frame
+	await process_frame
+
 	var chat_rect := (hud.get_node("ChatPanel") as Control).get_global_rect()
 	var hotbar_rect := (hud.get_node("Hotbar") as Control).get_global_rect()
 	var chat_hotbar_separated := not chat_rect.intersects(hotbar_rect)
@@ -178,6 +193,7 @@ func _init() -> void:
 
 	if (
 		hud_ready
+		and responsive_geometry_pass
 		and chat_hotbar_separated
 		and enemy_selected
 		and target_panel_visible
@@ -210,11 +226,21 @@ func _init() -> void:
 		and charge_works
 		and level_up_works
 	):
-		print("RPG_INTERFACE_SMOKE_PASS: hud=true chat_hotbar_separated=true target=true tab=true ring=true button_styles=true shared_gradient=true tooltips=true skill_icons=true slots=9 empty=4 version=true movement_toggle=true auto_attack_toggle=true hotkey=true cooldown=true cooldown_disabled=true icon_dimmed=true cooldown_reenabled=true icon_restored=true aoe=true resource=true inventory=true inventory_close=true basic_attack_button=true interaction_button=true heal=true range_check=true charge=true level_up=true")
+		print(
+			"RPG_INTERFACE_SMOKE_PASS: hud=true geometry_1280x720=",
+			responsive_geometry_results["1280x720"].passed,
+			" geometry_1920x1080=",
+			responsive_geometry_results["1920x1080"].passed,
+			" chat_hotbar_separated=true target=true tab=true ring=true button_styles=true shared_gradient=true tooltips=true skill_icons=true slots=9 empty=4 version=true movement_toggle=true auto_attack_toggle=true hotkey=true cooldown=true cooldown_disabled=true icon_dimmed=true cooldown_reenabled=true icon_restored=true aoe=true resource=true inventory=true inventory_close=true basic_attack_button=true interaction_button=true heal=true range_check=true charge=true level_up=true"
+		)
 		quit(0)
 	else:
 		print(
 			"RPG_INTERFACE_SMOKE_FAIL: hud=", hud_ready,
+			" responsive_geometry=", responsive_geometry_pass,
+			" geometry_1280x720=", responsive_geometry_results.get("1280x720", {}).get("passed", false),
+			" geometry_1920x1080=", responsive_geometry_results.get("1920x1080", {}).get("passed", false),
+			" geometry_details=", JSON.stringify(responsive_geometry_results),
 			" chat_hotbar_separated=", chat_hotbar_separated,
 			" target=", enemy_selected,
 			" target_panel=", target_panel_visible,
@@ -247,3 +273,167 @@ func _init() -> void:
 			" level_up=", level_up_works
 		)
 		quit(1)
+
+
+func _check_hud_geometry(hud: Control, viewport_size: Vector2i) -> Dictionary:
+	var player_rect := (hud.get_node("PlayerPanel") as Control).get_global_rect()
+	var target_rect := (hud.get_node("TargetPanel") as Control).get_global_rect()
+	var minimap_rect := (hud.get_node("MinimapPanel") as Control).get_global_rect()
+	var quest_rect := (hud.get_node("QuestPanel") as Control).get_global_rect()
+	var chat_rect := (hud.get_node("ChatPanel") as Control).get_global_rect()
+	var hotbar_rect := (hud.get_node("Hotbar") as Control).get_global_rect()
+	var auto_attack_rect := (hud.get_node("AutoAttackModeToggle") as Control).get_global_rect()
+	var movement_rect := (hud.get_node("MovementModeToggle") as Control).get_global_rect()
+	var inventory_button_rect := (hud.get_node("InventoryToggle") as Control).get_global_rect()
+	var version_rect := (hud.get_node("VersionLabel") as Control).get_global_rect()
+	var inventory_rect := (hud.get_node("InventoryPanel") as Control).get_global_rect()
+	var prompt_rect := (hud.get_node("InteractionPrompt") as Control).get_global_rect()
+
+	var all_rects: Array[Rect2] = [
+		player_rect,
+		target_rect,
+		minimap_rect,
+		quest_rect,
+		chat_rect,
+		hotbar_rect,
+		auto_attack_rect,
+		movement_rect,
+		inventory_button_rect,
+		version_rect,
+		inventory_rect,
+		prompt_rect
+	]
+	var all_inside_viewport := true
+	for rect in all_rects:
+		all_inside_viewport = all_inside_viewport and _rect_is_inside_viewport(rect, viewport_size)
+
+	var top_panel_rects: Array[Rect2] = [
+		player_rect,
+		target_rect,
+		minimap_rect,
+		quest_rect
+	]
+	var top_panels_separated := _rects_are_disjoint(top_panel_rects)
+	var visible_hud_rects: Array[Rect2] = [
+		player_rect,
+		target_rect,
+		minimap_rect,
+		quest_rect,
+		chat_rect,
+		hotbar_rect,
+		auto_attack_rect,
+		movement_rect,
+		inventory_button_rect,
+		version_rect
+	]
+	var visible_regions_separated := _rects_are_disjoint(visible_hud_rects)
+	var action_rects: Array[Rect2] = [
+		auto_attack_rect,
+		movement_rect,
+		inventory_button_rect
+	]
+	var actions_separated := _rects_are_disjoint(action_rects)
+	var actions_next_to_hotbar := true
+	var hotbar_right := hotbar_rect.position.x + hotbar_rect.size.x
+	var hotbar_center_y := hotbar_rect.get_center().y
+	var action_group_center_y := (
+		auto_attack_rect.position.y
+		+ inventory_button_rect.position.y
+		+ inventory_button_rect.size.y
+	) * 0.5
+	for rect in action_rects:
+		actions_next_to_hotbar = (
+			actions_next_to_hotbar
+			and abs(rect.position.x - hotbar_right - 12.0) <= 1.0
+		)
+	actions_next_to_hotbar = (
+		actions_next_to_hotbar
+		and abs(action_group_center_y - hotbar_center_y) <= 20.0
+	)
+	var bottom_hud_separated := (
+		not chat_rect.intersects(hotbar_rect)
+		and not hotbar_rect.intersects(auto_attack_rect)
+		and not hotbar_rect.intersects(movement_rect)
+		and not hotbar_rect.intersects(inventory_button_rect)
+		and not chat_rect.intersects(auto_attack_rect)
+		and not chat_rect.intersects(movement_rect)
+		and not chat_rect.intersects(inventory_button_rect)
+		and not chat_rect.intersects(version_rect)
+		and not version_rect.intersects(hotbar_rect)
+		and not version_rect.intersects(auto_attack_rect)
+		and not version_rect.intersects(movement_rect)
+		and not version_rect.intersects(inventory_button_rect)
+	)
+	var chat_above_version := (
+		chat_rect.position.y > float(viewport_size.y) * 0.4
+		and chat_rect.position.y + chat_rect.size.y < version_rect.position.y
+	)
+	var hotbar_centered: bool = abs(hotbar_rect.get_center().x - float(viewport_size.x) * 0.5) <= 1.0
+	var centered_overlays: bool = (
+		abs(inventory_rect.get_center().x - float(viewport_size.x) * 0.5) <= 1.0
+		and abs(inventory_rect.get_center().y - float(viewport_size.y) * 0.5) <= 1.0
+		and abs(prompt_rect.get_center().x - float(viewport_size.x) * 0.5) <= 1.0
+	)
+	var prompt_inside_viewport := _rect_is_inside_viewport(prompt_rect, viewport_size)
+	var prompt_above_and_separate_from_hotbar := (
+		prompt_rect.position.y + prompt_rect.size.y <= hotbar_rect.position.y
+		and not prompt_rect.intersects(hotbar_rect)
+	)
+	var corner_anchors_respected: bool = (
+		abs(player_rect.position.x - 16.0) <= 1.0
+		and abs(player_rect.position.y - 16.0) <= 1.0
+		and abs(minimap_rect.position.x + minimap_rect.size.x - float(viewport_size.x) + 16.0) <= 1.0
+		and abs(quest_rect.position.x + quest_rect.size.x - float(viewport_size.x) + 16.0) <= 1.0
+		and abs(chat_rect.position.x - 16.0) <= 1.0
+		and abs(version_rect.position.x - 16.0) <= 1.0
+		and abs(version_rect.position.y + version_rect.size.y - float(viewport_size.y) + 12.0) <= 1.0
+	)
+	var passed: bool = (
+		all_inside_viewport
+		and top_panels_separated
+		and visible_regions_separated
+		and actions_separated
+		and actions_next_to_hotbar
+		and bottom_hud_separated
+		and chat_above_version
+		and hotbar_centered
+		and centered_overlays
+		and prompt_inside_viewport
+		and prompt_above_and_separate_from_hotbar
+		and corner_anchors_respected
+	)
+	return {
+		"passed": passed,
+		"inside": all_inside_viewport,
+		"top_separated": top_panels_separated,
+		"visible_regions_separated": visible_regions_separated,
+		"actions_separated": actions_separated,
+		"actions_next_to_hotbar": actions_next_to_hotbar,
+		"bottom_separated": bottom_hud_separated,
+		"chat_above_version": chat_above_version,
+		"hotbar_centered": hotbar_centered,
+		"overlays_centered": centered_overlays,
+		"prompt_inside": prompt_inside_viewport,
+		"prompt_above_hotbar": prompt_above_and_separate_from_hotbar,
+		"corner_anchors": corner_anchors_respected,
+		"viewport": str(viewport_size),
+		"hotbar_rect": str(hotbar_rect),
+		"actions": [str(auto_attack_rect), str(movement_rect), str(inventory_button_rect)]
+	}
+
+
+func _rect_is_inside_viewport(rect: Rect2, viewport_size: Vector2i) -> bool:
+	return (
+		rect.position.x >= -0.5
+		and rect.position.y >= -0.5
+		and rect.position.x + rect.size.x <= float(viewport_size.x) + 0.5
+		and rect.position.y + rect.size.y <= float(viewport_size.y) + 0.5
+	)
+
+
+func _rects_are_disjoint(rects: Array[Rect2]) -> bool:
+	for first_index in range(rects.size()):
+		for second_index in range(first_index + 1, rects.size()):
+			if rects[first_index].intersects(rects[second_index]):
+				return false
+	return true
