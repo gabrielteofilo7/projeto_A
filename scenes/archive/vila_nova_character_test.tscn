@@ -1,7 +1,7 @@
 [gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/vila_nova_character_test.gd" id="1_test"]
-[ext_resource type="PackedScene" path="res://scenes/vale_das_nascentes_blockout.tscn" id="2_vale"]
+[ext_resource type="PackedScene" path="res://scenes/archive/vale_das_nascentes_blockout.tscn" id="2_vale"]
 [ext_resource type="Script" path="res://scripts/guerreiro.gd" id="3_player"]
 [ext_resource type="Script" path="res://scripts/enemy.gd" id="4_enemy"]
 

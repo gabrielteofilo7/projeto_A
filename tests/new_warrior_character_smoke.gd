@@ -6,7 +6,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	var packed_scene := load("res://scenes/vila_nova_character_test.tscn") as PackedScene
+	var packed_scene := load("res://scenes/archive/vila_nova_character_test.tscn") as PackedScene
 	if packed_scene == null:
 		push_error("NEW_WARRIOR_SMOKE_FAIL: scene did not load")
 		quit(1)

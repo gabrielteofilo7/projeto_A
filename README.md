@@ -57,7 +57,8 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --quit-after 180
 - Clique esquerdo em inimigo: selecionar alvo
 - Clique curto com o botão direito: ataque básico
 - Arrastar com o botão direito: orbitar a câmera; arrastar para baixo eleva a câmera
-- Teclas `1`–`5` ou botões na barra: Golpe, Redemoinho, Ruptura, Brado de Guerra e Investida
+- Teclas `1`–`9` ou botões na barra: habilidades nos espaços disponíveis; espaços vazios ficam inativos
+- Botão `Movimento: Clique/WASD` no HUD: escolha o modo de locomoção; o padrão é clique
 - Aproxime-se do guarda e pressione `E` para aceitar/entregar a missão
 - Botão Mochila: consultar os fragmentos coletados
 - Missão atual: derrotar inimigo, coletar 1 loot e voltar à Vila dos Ventos
@@ -69,6 +70,10 @@ Godot_v4.8-stable_win64_console.exe --headless --path . --quit-after 180
 - Três inimigos (goblin, lobo e rato) patrulham, perseguem e atacam; derrotados deixam loot e reaparecem.
 - HUD de vida, foco, experiência, nível, alvo, missão, minimapa, registro de combate, mochila e barra de habilidades.
 - O jogo permanece offline e os números de dano, custos e recargas são provisórios para balanceamento.
+
+### Cena principal e cenas de teste
+
+O projeto inicia em `scenes/main.tscn`, conforme `project.godot`. Cenas auxiliares de teste ficam em `scenes/archive/`; os smoke tests continuam carregando-as pelos caminhos arquivados.
 
 ### Teste de movimento
 

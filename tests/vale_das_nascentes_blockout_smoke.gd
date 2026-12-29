@@ -6,7 +6,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var packed_scene := load("res://scenes/vale_das_nascentes_blockout.tscn") as PackedScene
+	var packed_scene := load("res://scenes/archive/vale_das_nascentes_blockout.tscn") as PackedScene
 	if packed_scene == null:
 		push_error("BLOCKOUT_SMOKE_FAIL: scene did not load")
 		quit(1)
