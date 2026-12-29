@@ -6,19 +6,21 @@ extends Node3D
 const CAMERA_ROTATION_SENSITIVITY := 0.005
 const MOUSE_DRAG_THRESHOLD := 5.0
 const CAMERA_TARGET_HEIGHT := 0.8
+const CAMERA_DISTANCE_STAGES := [7.5, 10.5, 14.5]
 const SKILL_COOLDOWNS := [1.8, 5.0, 8.0, 12.0, 8.0]
 const SKILL_RESOURCE_COSTS := [0.0, 18.0, 25.0, 20.0, 15.0]
 const TERRAIN_HALF_SIZE := 20.0
 const TERRAIN_RESOLUTION := 64
 const CAMPFIRE_STONE_MATERIAL = preload("res://resources/materials/campfire_stone_material.tres")
 
-@export_range(7.0, 20.0, 0.1) var camera_distance := 7.5
+@export_range(7.0, 20.0, 0.1) var camera_distance := 14.5
 @export_range(10.0, 65.0, 1.0) var camera_pitch_degrees := 35.0
 @export var wasd_movement_enabled := false
 
 var auto_basic_attack_enabled := true
 var camera_yaw := 0.0
 var camera_pitch := 0.0
+var camera_distance_stage := 2
 var right_mouse_pressed := false
 var right_mouse_dragged := false
 var right_mouse_press_position := Vector2.ZERO
@@ -137,6 +139,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				_perform_basic_attack()
 			right_mouse_pressed = false
 			right_mouse_dragged = false
+	elif (
+		event is InputEventMouseButton
+		and event.pressed
+		and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+	):
+		if get_viewport().gui_get_hovered_control() != null:
+			return
+		var stage_step := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+		_set_camera_distance_stage(camera_distance_stage + stage_step)
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_handle_world_click(event.position)
 	elif event is InputEventMouseMotion and right_mouse_pressed:
@@ -557,6 +569,11 @@ func _spawn_area_ring() -> void:
 
 func _rotate_camera(mouse_delta: Vector2) -> void:
 	camera_yaw -= mouse_delta.x * CAMERA_ROTATION_SENSITIVITY
+
+
+func _set_camera_distance_stage(stage_index: int) -> void:
+	camera_distance_stage = clampi(stage_index, 0, CAMERA_DISTANCE_STAGES.size() - 1)
+	camera_distance = CAMERA_DISTANCE_STAGES[camera_distance_stage]
 
 
 func _toggle_movement_mode() -> void:
