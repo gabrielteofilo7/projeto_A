@@ -12,6 +12,26 @@ const SKILL_RESOURCE_COSTS := [0.0, 18.0, 25.0, 20.0, 15.0]
 const TERRAIN_HALF_SIZE := 20.0
 const TERRAIN_RESOLUTION := 64
 const CAMPFIRE_STONE_MATERIAL = preload("res://resources/materials/campfire_stone_material.tres")
+const GROUND_FLOWER_POSITIONS: Array[Vector2] = [
+	Vector2(4.0, -10.0),
+	Vector2(8.0, -6.0),
+	Vector2(12.0, -9.0),
+	Vector2(3.0, -15.0),
+	Vector2(-4.0, 10.0),
+	Vector2(-9.0, 4.0),
+	Vector2(-11.0, 8.0),
+	Vector2(-3.0, 16.0)
+]
+const GROUND_STONE_POSITIONS: Array[Vector2] = [
+	Vector2(5.0, -13.0),
+	Vector2(13.0, -4.0),
+	Vector2(-4.0, 14.0),
+	Vector2(-12.0, 4.0),
+	Vector2(-5.0, 17.0),
+	Vector2(14.0, 3.0),
+	Vector2(-14.0, 2.0),
+	Vector2(2.0, -18.0)
+]
 
 @export_range(7.0, 20.0, 0.1) var camera_distance := 14.5
 @export_range(10.0, 65.0, 1.0) var camera_pitch_degrees := 35.0
@@ -48,6 +68,7 @@ func _ready() -> void:
 	camera_pitch = deg_to_rad(camera_pitch_degrees)
 	_configure_terrain_noise()
 	_build_terrain()
+	_add_ground_decorations()
 	attack_decal_texture = _create_attack_decal_texture()
 
 	var hud_script := load("res://scripts/game_hud.gd") as GDScript
@@ -649,6 +670,144 @@ func _build_terrain() -> void:
 	terrain_shape.backface_collision = true
 	ground_collision.position = Vector3.ZERO
 	ground_collision.shape = terrain_shape
+
+
+func _add_ground_decorations() -> void:
+	var flower_surface := SurfaceTool.new()
+	flower_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var flower_colors: Array[Color] = [
+		Color(0.98, 0.82, 0.38),
+		Color(0.94, 0.91, 0.76),
+		Color(0.78, 0.68, 0.9)
+	]
+	for flower_index in range(GROUND_FLOWER_POSITIONS.size()):
+		var ground_position: Vector2 = GROUND_FLOWER_POSITIONS[flower_index]
+		var flower_origin := Vector3(
+			ground_position.x,
+			_terrain_height_at(ground_position.x, ground_position.y),
+			ground_position.y
+		)
+		var blossom_center := flower_origin + Vector3.UP * 0.36
+		var flower_color: Color = flower_colors[flower_index % flower_colors.size()]
+		for stem_side in range(4):
+			var stem_angle := TAU * float(stem_side) / 4.0
+			var stem_outward := Vector3(cos(stem_angle), 0.0, sin(stem_angle))
+			var stem_side_vector := Vector3(-stem_outward.z, 0.0, stem_outward.x) * 0.018
+			var stem_base := flower_origin
+			var stem_tip := flower_origin + Vector3.UP * 0.35
+			var base_a := stem_base - stem_side_vector
+			var base_b := stem_base + stem_side_vector
+			var tip_a := stem_tip - stem_side_vector
+			var tip_b := stem_tip + stem_side_vector
+			_append_ground_triangle(flower_surface, base_a, tip_a, tip_b, Color(0.19, 0.38, 0.09), stem_outward)
+			_append_ground_triangle(flower_surface, base_a, tip_b, base_b, Color(0.19, 0.38, 0.09), stem_outward)
+
+		for petal_index in range(5):
+			var angle := TAU * float(petal_index) / 5.0
+			var radial := Vector3(cos(angle), 0.0, sin(angle))
+			var side := Vector3(-radial.z, 0.0, radial.x)
+			var inner := blossom_center + radial * 0.025
+			var outer := blossom_center + radial * 0.145
+			var side_a := blossom_center + radial * 0.08 + side * 0.045
+			var side_b := blossom_center + radial * 0.08 - side * 0.045
+			_append_ground_triangle(flower_surface, inner, side_a, outer, flower_color, Vector3.UP)
+			_append_ground_triangle(flower_surface, inner, outer, side_b, flower_color, Vector3.UP)
+
+		var center_color := Color(1.0, 0.68, 0.18)
+		for center_segment in range(8):
+			var start_angle := TAU * float(center_segment) / 8.0
+			var end_angle := TAU * float(center_segment + 1) / 8.0
+			var center := blossom_center + Vector3.UP * 0.008
+			var ring_start := blossom_center + Vector3(cos(start_angle) * 0.035, 0.008, sin(start_angle) * 0.035)
+			var ring_end := blossom_center + Vector3(cos(end_angle) * 0.035, 0.008, sin(end_angle) * 0.035)
+			_append_ground_triangle(flower_surface, center, ring_end, ring_start, center_color, Vector3.UP)
+
+	var flowers := MeshInstance3D.new()
+	flowers.name = "GroundFlowers"
+	flowers.mesh = flower_surface.commit()
+	var flower_material := StandardMaterial3D.new()
+	flower_material.vertex_color_use_as_albedo = true
+	flower_material.roughness = 0.84
+	flowers.material_override = flower_material
+	flowers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flowers)
+
+	var stone_surface := SurfaceTool.new()
+	stone_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for stone_index in range(GROUND_STONE_POSITIONS.size()):
+		var ground_position: Vector2 = GROUND_STONE_POSITIONS[stone_index]
+		var stone_scale := Vector3(
+			0.27 + float(stone_index % 3) * 0.035,
+			0.15 + float(stone_index % 2) * 0.025,
+			0.21 + float(stone_index % 4) * 0.02
+		)
+		var stone_origin := Vector3(
+			ground_position.x,
+			_terrain_height_at(ground_position.x, ground_position.y),
+			ground_position.y
+		)
+		var stone_top := stone_origin + Vector3.UP * stone_scale.y * 0.82
+		var stone_bottom := stone_origin - Vector3.UP * stone_scale.y * 0.42
+		var stone_ring: Array[Vector3] = []
+		var rotation_offset := deg_to_rad(float(stone_index * 37))
+		for ring_index in range(6):
+			var angle := TAU * float(ring_index) / 6.0 + rotation_offset
+			var uneven_height := float((ring_index * 3 + stone_index) % 4 - 1) * stone_scale.y * 0.11
+			stone_ring.append(
+				stone_origin
+				+ Vector3(cos(angle) * stone_scale.x, uneven_height, sin(angle) * stone_scale.z)
+			)
+		var stone_color := Color(0.48, 0.46, 0.39) * (0.9 + float(stone_index % 3) * 0.07)
+		for ring_index in range(stone_ring.size()):
+			var next_index := (ring_index + 1) % stone_ring.size()
+			_append_stone_triangle(
+				stone_surface, stone_top, stone_ring[ring_index], stone_ring[next_index], stone_origin, stone_color
+			)
+			_append_stone_triangle(
+				stone_surface, stone_bottom, stone_ring[next_index], stone_ring[ring_index], stone_origin,
+				stone_color * 0.82
+			)
+
+	var stones := MeshInstance3D.new()
+	stones.name = "GroundStones"
+	stones.mesh = stone_surface.commit()
+	var stone_material := StandardMaterial3D.new()
+	stone_material.vertex_color_use_as_albedo = true
+	stone_material.roughness = 0.94
+	stones.material_override = stone_material
+	stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(stones)
+
+
+func _append_ground_triangle(
+	surface: SurfaceTool,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	color: Color,
+	normal: Vector3
+) -> void:
+	for vertex in [a, b, c]:
+		surface.set_normal(normal)
+		surface.set_color(color)
+		surface.add_vertex(vertex)
+
+
+func _append_stone_triangle(
+	surface: SurfaceTool,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	origin: Vector3,
+	color: Color
+) -> void:
+	var normal := (b - a).cross(c - a).normalized()
+	if normal.dot((a + b + c) / 3.0 - origin) < 0.0:
+		var swap := b
+		b = c
+		c = swap
+		normal = -normal
+	_append_ground_triangle(surface, a, b, c, color, normal)
 
 
 func _on_enemy_defeated(enemy_position: Vector3) -> void:
